@@ -410,6 +410,67 @@ export const SAMPLE_ROUTES = [
         ]
       }
     }
+  },
+  {
+    id: 'route-vastral',
+    originId: 'vastral-residential',
+    destinationStationId: 'vastral-gam',
+    title: 'Vastral Residential Clusters → Vastral Gam Metro',
+    context: 'Perimeter workforce feeder connecting eastern housing colonies to the metro terminal.',
+    routes: {
+      fastest: {
+        id: 'fastest-vastral',
+        type: 'fastest',
+        label: 'Fastest Route (Direct 100ft Ring Arterial)',
+        description: 'Direct walk along open multi-lane asphalt highway approach with high vehicular heat reflection.',
+        segments: [
+          {
+            id: 'vas-f-1',
+            name: 'Vastral Ring Feeder Straight',
+            length: 330,
+            shadeFraction: 0.12,
+            exposureMultiplier: 1.70,
+            surface: 'Open Asphalt Corridor',
+            pathCoords: [[23.0095, 72.6510], [23.0070, 72.6535]]
+          },
+          {
+            id: 'vas-f-2',
+            name: 'Terminal Apron Intersection Cross',
+            length: 310,
+            shadeFraction: 0.16,
+            exposureMultiplier: 1.80,
+            surface: 'Concrete Crossing',
+            pathCoords: [[23.0070, 72.6535], [23.0038, 72.6568]]
+          }
+        ]
+      },
+      shaded: {
+        id: 'shaded-vastral',
+        type: 'shaded',
+        label: 'More Shade Route (Municipal Green Belt & School Lane)',
+        description: 'Walks through tree-bordered society internal avenue and municipal school green plantation strip.',
+        segments: [
+          {
+            id: 'vas-s-1',
+            name: 'Vastral Nagar Tree Promenade',
+            length: 370,
+            shadeFraction: 0.80,
+            exposureMultiplier: 0.95,
+            surface: 'Neem & Peepal Shaded Pavement',
+            pathCoords: [[23.0095, 72.6510], [23.0065, 72.6542]]
+          },
+          {
+            id: 'vas-s-2',
+            name: 'East Metro Park Covered Approach',
+            length: 320,
+            shadeFraction: 0.72,
+            exposureMultiplier: 1.10,
+            surface: 'Canopy Sheltered Footway',
+            pathCoords: [[23.0065, 72.6542], [23.0038, 72.6568]]
+          }
+        ]
+      }
+    }
   }
 ];
 

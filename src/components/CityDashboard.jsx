@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
   BarChart3, 
   Flame, 
@@ -9,12 +9,8 @@ import {
   RotateCcw, 
   Save, 
   Search, 
-  Filter, 
-  CheckCircle2, 
   ArrowUpDown, 
-  HelpCircle, 
   Sparkles, 
-  AlertOctagon, 
   Tent,
   TrendingDown,
   Info
@@ -74,7 +70,7 @@ export default function CityDashboard() {
     setSavedScenarios({});
     try {
       localStorage.removeItem(STORAGE_KEY);
-    } catch (e) {}
+    } catch {}
   };
 
   const removeSingleScenario = (hotspotId) => {
@@ -83,7 +79,7 @@ export default function CityDashboard() {
     setSavedScenarios(updated);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    } catch (e) {}
+    } catch {}
   };
 
   // Compile full hotspot list with any saved scenario projections incorporated

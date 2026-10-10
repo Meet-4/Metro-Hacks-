@@ -3,15 +3,7 @@ import Sidebar from './components/Sidebar';
 import CommuterPlanner from './components/CommuterPlanner';
 import CityDashboard from './components/CityDashboard';
 import ProjectInsights from './components/ProjectInsights';
-import { 
-  ShieldCheck, 
-  AlertCircle, 
-  Compass, 
-  Trees, 
-  MapPin, 
-  Sparkles,
-  Train
-} from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('commuter'); // 'commuter' | 'dashboard' | 'insights'

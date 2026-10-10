@@ -4,17 +4,9 @@ import {
   Printer, 
   Award, 
   AlertTriangle, 
-  Trees, 
   Tent, 
-  Users, 
-  CheckCircle2, 
   Compass, 
-  Calendar, 
-  ShieldCheck, 
   TrendingUp, 
-  Lightbulb, 
-  ExternalLink,
-  ChevronRight,
   Info
 } from 'lucide-react';
 import { INITIAL_HOTSPOTS } from '../data/ahmedabadData';

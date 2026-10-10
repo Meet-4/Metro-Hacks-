@@ -1,21 +1,17 @@
 import React, { useState, useMemo } from 'react';
 import { 
   Navigation, 
-  MapPin, 
   Zap, 
   Trees, 
   Sun, 
-  Clock, 
   Flame, 
   ShieldAlert, 
   Droplets, 
   CheckCircle2, 
-  ArrowRight, 
   Info, 
   Sparkles, 
   Layers,
   ThermometerSnowflake,
-  ExternalLink,
   HeartHandshake
 } from 'lucide-react';
 import MapViewer from './MapViewer';
@@ -25,15 +21,7 @@ import {
   SAMPLE_ROUTES, 
   AHMEDABAD_HEAT_ADVISORY 
 } from '../data/ahmedabadData';
-import { 
-  calculateRouteScore, 
-  calculateTotalDistance, 
-  calculateExposedDistance,
-  calculateShadedDistance,
-  calculateOverallShadePercentage,
-  calculateHeatBurden,
-  calculateWalkingTimeMinutes
-} from '../utils/heatCalculations';
+import { calculateRouteScore } from '../utils/heatCalculations';
 
 export default function CommuterPlanner() {
   // Current selected origin and destination

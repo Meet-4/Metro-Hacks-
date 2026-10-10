@@ -224,3 +224,16 @@ export function calculateProjectedScenario(hotspot, proposedIntervention, budget
     isProjected: true
   };
 }
+
+/**
+ * Segment Color Coding:
+ * - Green (>65% shade, low exposure)
+ * - Amber (35-65% shade, moderate exposure)
+ * - Red (<35% shade, high exposure/hazard)
+ */
+export function getSegmentColor(shadeFraction) {
+  if (shadeFraction >= 0.65) return '#10B981'; // Green
+  if (shadeFraction >= 0.35) return '#D97706'; // Amber
+  return '#DC2626'; // Red
+}
+

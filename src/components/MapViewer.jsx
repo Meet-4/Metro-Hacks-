@@ -1,18 +1,15 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { MapContainer, TileLayer, Polyline, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { 
   Compass, 
   Layers, 
-  Maximize2, 
-  MapPin, 
   AlertTriangle, 
-  ShieldCheck, 
   Sun, 
-  Wind,
   Navigation,
   Train
 } from 'lucide-react';
+import { getSegmentColor } from '../utils/heatCalculations';
 
 // Custom Map center updater component
 function ChangeView({ center, zoom }) {
@@ -26,7 +23,7 @@ function ChangeView({ center, zoom }) {
 }
 
 // Helper to create HTML DivIcons so Leaflet never suffers from missing default PNG icon bugs
-function createStationIcon(stationName) {
+function createStationIcon() {
   return L.divIcon({
     className: 'custom-leaflet-marker',
     html: `
@@ -48,7 +45,7 @@ function createStationIcon(stationName) {
   });
 }
 
-function createOriginIcon(label) {
+function createOriginIcon() {
   return L.divIcon({
     className: 'custom-leaflet-marker',
     html: `
@@ -83,25 +80,13 @@ function createHotspotIcon(priorityScore) {
   });
 }
 
-/**
- * Segment Color Coding:
- * - Green (>65% shade, low exposure)
- * - Amber (35-65% shade, moderate exposure)
- * - Red (<35% shade, high exposure/hazard)
- */
-export function getSegmentColor(shadeFraction) {
-  if (shadeFraction >= 0.65) return '#10B981'; // Green
-  if (shadeFraction >= 0.35) return '#D97706'; // Amber
-  return '#DC2626'; // Red
-}
-
 export default function MapViewer({
   center = [23.0371, 72.5714],
   zoom = 14,
   stations = [],
   activeRoute = null,
   origin = null,
-  destination = null,
+  _destination = null,
   hotspots = [],
   selectedHotspotId = null,
   onSelectHotspot = null,
@@ -109,7 +94,6 @@ export default function MapViewer({
 }) {
   const [useSchematicFallback, setUseSchematicFallback] = useState(false);
   const [tileError, setTileError] = useState(false);
-  const [showShadeOverlay, setShowShadeOverlay] = useState(true);
 
   // If tile layer errors out (e.g. offline/no internet), automatically offer or fallback
   const handleTileError = () => {

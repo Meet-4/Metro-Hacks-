@@ -4,12 +4,10 @@ import {
   BarChart3, 
   Lightbulb, 
   Sun, 
-  ShieldAlert, 
   Leaf, 
   Train,
   Menu,
-  X,
-  Sparkles
+  X
 } from 'lucide-react';
 
 export default function Sidebar({
