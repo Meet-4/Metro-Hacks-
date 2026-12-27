@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { MapContainer, TileLayer, Polyline, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { 
@@ -10,6 +10,7 @@ import {
   Train
 } from 'lucide-react';
 import { getSegmentColor } from '../utils/heatCalculations';
+import { calculateSolarElevation } from '../utils/liveClimate';
 
 // Custom Map center updater component
 function ChangeView({ center, zoom }) {
@@ -80,13 +81,45 @@ function createHotspotIcon(priorityScore) {
   });
 }
 
+function createUserLocationIcon() {
+  return L.divIcon({
+    className: 'custom-leaflet-marker',
+    html: `
+      <div style="background-color: #0EA5E9; border: 3px solid #FFFFFF; border-radius: 9999px; width: 18px; height: 18px; box-shadow: 0 0 0 5px rgba(14,165,233,0.28);"></div>
+    `,
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
+    popupAnchor: [0, -10]
+  });
+}
+
+/**
+ * Project [lat, lng] geographic coordinates onto the 800x500 SVG schematic canvas.
+ */
+function projectCoordsToSvg(coords, bounds) {
+  if (!coords || coords.length < 2) return [400, 250];
+  const [lat, lng] = coords;
+  const padX = 85;
+  const padY = 75;
+  const width = 800 - padX * 2;
+  const height = 500 - padY * 2;
+  const lngSpan = Math.max(0.01, bounds.maxLng - bounds.minLng);
+  const latSpan = Math.max(0.01, bounds.maxLat - bounds.minLat);
+
+  const x = padX + ((lng - bounds.minLng) / lngSpan) * width;
+  const y = padY + ((bounds.maxLat - lat) / latSpan) * height;
+  return [Math.round(x), Math.round(y)];
+}
+
+const EAST_WEST_ORDER = ['thaltej', 'old-high-court', 'kalupur', 'vastral-gam'];
+
 export default function MapViewer({
   center = [23.0371, 72.5714],
   zoom = 14,
   stations = [],
   activeRoute = null,
   origin = null,
-  _destination = null,
+  userLocation = null,
   hotspots = [],
   selectedHotspotId = null,
   onSelectHotspot = null,
@@ -94,6 +127,38 @@ export default function MapViewer({
 }) {
   const [useSchematicFallback, setUseSchematicFallback] = useState(false);
   const [tileError, setTileError] = useState(false);
+  const solarElevation = useMemo(() => calculateSolarElevation(), []);
+
+  // Geographic bounding box across stations, hotspots, origin, and active segments for SVG schematic
+  const schematicBounds = useMemo(() => {
+    const pts = [];
+    stations.forEach(s => s.coordinates && pts.push(s.coordinates));
+    hotspots.forEach(h => h.coordinates && pts.push(h.coordinates));
+    if (origin?.coordinates) pts.push(origin.coordinates);
+    if (activeRoute?.segments) {
+      activeRoute.segments.forEach(seg => {
+        seg.pathCoords?.forEach(c => pts.push(c));
+      });
+    }
+    if (pts.length === 0) {
+      return { minLat: 23.0, maxLat: 23.06, minLng: 72.51, maxLng: 72.66 };
+    }
+    const lats = pts.map(p => p[0]);
+    const lngs = pts.map(p => p[1]);
+    return {
+      minLat: Math.min(...lats),
+      maxLat: Math.max(...lats),
+      minLng: Math.min(...lngs),
+      maxLng: Math.max(...lngs)
+    };
+  }, [stations, hotspots, origin, activeRoute]);
+
+  const eastWestLinePoints = useMemo(() => {
+    return EAST_WEST_ORDER
+      .map(id => stations.find(s => s.id === id))
+      .filter(Boolean)
+      .map(s => projectCoordsToSvg(s.coordinates, schematicBounds));
+  }, [stations, schematicBounds]);
 
   // If tile layer errors out (e.g. offline/no internet), automatically offer or fallback
   const handleTileError = () => {
@@ -163,10 +228,10 @@ export default function MapViewer({
               <Marker
                 key={stn.id}
                 position={stn.coordinates}
-                icon={createStationIcon(stn.name)}
+                icon={createStationIcon()}
               >
                 <Popup>
-                  <div className="p-1 max-w-[220px]">
+                  <div className="p-1 max-w-[230px]">
                     <div className="flex items-center gap-1.5 text-forest-800 font-bold text-sm">
                       <Train className="w-4 h-4" />
                       <span>{stn.name} Metro</span>
@@ -175,16 +240,34 @@ export default function MapViewer({
                     <div className="text-xs text-charcoal-700 mt-1.5 bg-warm-100 p-1.5 rounded border border-warm-200">
                       {stn.description}
                     </div>
+                    <div className="mt-1.5 flex items-center justify-between text-[10px] text-charcoal-600">
+                      <span>Zone: <strong>{stn.heatZone}</strong></span>
+                      <span>{(stn.averageDailyFootfall / 1000).toFixed(0)}k/day</span>
+                    </div>
                   </div>
                 </Popup>
               </Marker>
             ))}
 
+            {/* Live GPS User Location Marker */}
+            {viewMode === 'commuter' && userLocation && (
+              <Marker position={userLocation} icon={createUserLocationIcon()}>
+                <Popup>
+                  <div className="p-1 text-xs">
+                    <div className="font-bold text-sky-700">Your GPS Position</div>
+                    <div className="font-mono text-[10px] text-charcoal-600 mt-0.5">
+                      {userLocation[0].toFixed(4)}, {userLocation[1].toFixed(4)}
+                    </div>
+                  </div>
+                </Popup>
+              </Marker>
+            )}
+
             {/* Commuter Origin Marker */}
             {viewMode === 'commuter' && origin && origin.coordinates && (
               <Marker
                 position={origin.coordinates}
-                icon={createOriginIcon(origin.name)}
+                icon={createOriginIcon()}
               >
                 <Popup>
                   <div className="p-1">
@@ -242,7 +325,7 @@ export default function MapViewer({
               <Marker
                 key={hs.id}
                 position={hs.coordinates}
-                icon={createHotspotIcon(hs.priorityScore || hs.calculatedPriority || 70)}
+                icon={createHotspotIcon(hs.priorityScore || 70)}
                 eventHandlers={{
                   click: () => onSelectHotspot && onSelectHotspot(hs.id)
                 }}
@@ -288,98 +371,88 @@ export default function MapViewer({
             </defs>
             <rect width="800" height="500" fill="url(#grid)" />
 
-            {/* Metro Rail Line (Thaltej - Old High Court - Kalupur - Vastral Gam) */}
-            <path
-              d="M 120 220 L 320 220 L 480 250 L 680 300"
-              fill="none"
-              stroke="#0F3324"
-              strokeWidth="6"
-              strokeDasharray="12, 6"
-            />
-            <text x="360" y="210" fill="#0F3324" fontSize="12" fontWeight="700" letterSpacing="1">
-              GMRC EAST-WEST METRO CORRIDOR
-            </text>
+            {/* Projected GMRC East-West Metro Rail Line */}
+            {eastWestLinePoints.length >= 2 && (
+              <polyline
+                points={eastWestLinePoints.map(p => p.join(',')).join(' ')}
+                fill="none"
+                stroke="#0F3324"
+                strokeWidth="5"
+                strokeDasharray="10, 6"
+              />
+            )}
 
-            {/* Metro Stations Nodes */}
-            {/* 1. Thaltej */}
-            <g transform="translate(120, 220)">
-              <circle r="14" fill="#14432F" stroke="#FFFFFF" strokeWidth="3" />
-              <text y="32" textAnchor="middle" fontSize="12" fontWeight="700" fill="#14432F">Thaltej</text>
-            </g>
+            {/* Projected Metro Station Nodes */}
+            {stations.map(stn => {
+              const [sx, sy] = projectCoordsToSvg(stn.coordinates, schematicBounds);
+              return (
+                <g key={stn.id} transform={`translate(${sx}, ${sy})`}>
+                  <circle r="13" fill="#14432F" stroke="#FFFFFF" strokeWidth="3" />
+                  <circle r="4" fill="#AFDFC6" />
+                  <text y="28" textAnchor="middle" fontSize="11" fontWeight="700" fill="#14432F">
+                    {stn.name.split(' ')[0]}
+                  </text>
+                </g>
+              );
+            })}
 
-            {/* 2. Commerce Six Roads */}
-            <g transform="translate(240, 150)">
-              <circle r="12" fill="#14432F" stroke="#FFFFFF" strokeWidth="3" />
-              <text y="-18" textAnchor="middle" fontSize="11" fontWeight="700" fill="#14432F">Commerce Six Rds</text>
-            </g>
-
-            {/* 3. Old High Court */}
-            <g transform="translate(320, 220)">
-              <circle r="16" fill="#14432F" stroke="#FFFFFF" strokeWidth="3" />
-              <circle r="6" fill="#AFDFC6" />
-              <text y="34" textAnchor="middle" fontSize="12" fontWeight="800" fill="#14432F">Old High Court (Interchange)</text>
-            </g>
-
-            {/* 4. Kalupur */}
-            <g transform="translate(480, 250)">
-              <circle r="15" fill="#14432F" stroke="#FFFFFF" strokeWidth="3" />
-              <text y="34" textAnchor="middle" fontSize="12" fontWeight="800" fill="#14432F">Kalupur Rly Hub</text>
-            </g>
-
-            {/* 5. Vastral Gam */}
-            <g transform="translate(680, 300)">
-              <circle r="14" fill="#14432F" stroke="#FFFFFF" strokeWidth="3" />
-              <text y="32" textAnchor="middle" fontSize="12" fontWeight="700" fill="#14432F">Vastral Gam</text>
-            </g>
-
-            {/* Route Demonstration in Commuter Mode */}
-            {viewMode === 'commuter' && activeRoute && (
+            {/* Dynamic Commuter Route Segments in Schematic Mode */}
+            {viewMode === 'commuter' && activeRoute && activeRoute.segments && (
               <g>
-                {/* Active path with segmented glow */}
-                <path
-                  d="M 320 120 C 330 160 310 180 320 220"
-                  fill="none"
-                  stroke={activeRoute.type === 'shaded' ? '#10B981' : '#DC2626'}
-                  strokeWidth="8"
-                  strokeLinecap="round"
-                />
-                {/* Origin Pin */}
-                <circle cx="320" cy="120" r="10" fill="#2563EB" stroke="#FFFFFF" strokeWidth="2.5" />
-                <text x="320" y="105" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1E3A8A">
-                  {origin ? origin.name.split(' ')[0] : 'Origin'}
-                </text>
-                <text x="350" y="170" fontSize="12" fontWeight="700" fill={activeRoute.type === 'shaded' ? '#047857' : '#B91C1C'}>
-                  {activeRoute.type === 'shaded' ? '🌿 78% Shaded Canopy Pathway' : '☀️ Direct Unshaded Arterial (18% Shade)'}
-                </text>
+                {activeRoute.segments.map((seg, idx) => {
+                  const pts = (seg.pathCoords || [])
+                    .map(c => projectCoordsToSvg(c, schematicBounds).join(','))
+                    .join(' ');
+                  const color = getSegmentColor(seg.shadeFraction);
+                  const isDashed = seg.shadeFraction < 0.35;
+                  return (
+                    <polyline
+                      key={seg.id || idx}
+                      points={pts}
+                      fill="none"
+                      stroke={color}
+                      strokeWidth="7"
+                      strokeLinecap="round"
+                      strokeDasharray={isDashed ? '8, 6' : undefined}
+                    />
+                  );
+                })}
+                {origin && origin.coordinates && (() => {
+                  const [ox, oy] = projectCoordsToSvg(origin.coordinates, schematicBounds);
+                  return (
+                    <g transform={`translate(${ox}, ${oy})`}>
+                      <circle r="9" fill="#2563EB" stroke="#FFFFFF" strokeWidth="2.5" />
+                      <text y="-14" textAnchor="middle" fontSize="10" fontWeight="700" fill="#1E3A8A">
+                        {origin.name.split(' ').slice(0, 2).join(' ')}
+                      </text>
+                    </g>
+                  );
+                })()}
               </g>
             )}
 
-            {/* Hotspots in Dashboard Mode */}
-            {viewMode === 'dashboard' && hotspots.map((hs, i) => {
-              // Distribute schematic positions
-              const xPositions = [490, 310, 130, 670, 460, 250, 335, 690, 140];
-              const yPositions = [285, 185, 255, 335, 220, 120, 190, 270, 190];
-              const x = xPositions[i % xPositions.length];
-              const y = yPositions[i % yPositions.length];
+            {/* Dynamic Projected Hotspots in Dashboard Mode */}
+            {viewMode === 'dashboard' && hotspots.map(hs => {
+              const [hx, hy] = projectCoordsToSvg(hs.coordinates, schematicBounds);
               const isSelected = selectedHotspotId === hs.id;
 
               return (
-                <g 
-                  key={hs.id} 
-                  transform={`translate(${x}, ${y})`} 
-                  className="cursor-pointer" 
+                <g
+                  key={hs.id}
+                  transform={`translate(${hx}, ${hy})`}
+                  className="cursor-pointer"
                   onClick={() => onSelectHotspot && onSelectHotspot(hs.id)}
                 >
                   <circle
-                    r={isSelected ? "18" : "13"}
-                    fill={hs.priorityScore >= 75 ? "#DC2626" : hs.priorityScore >= 55 ? "#D97706" : "#10B981"}
+                    r={isSelected ? '17' : '12'}
+                    fill={hs.priorityScore >= 75 ? '#DC2626' : hs.priorityScore >= 55 ? '#D97706' : '#10B981'}
                     stroke="#FFFFFF"
-                    strokeWidth={isSelected ? "3.5" : "2"}
+                    strokeWidth={isSelected ? '3.5' : '2'}
                   />
                   <text y="4" textAnchor="middle" fontSize="9" fontWeight="800" fill="#FFFFFF">
                     {Math.round(hs.priorityScore)}
                   </text>
-                  <text y="-18" textAnchor="middle" fontSize="10" fontWeight="600" fill="#23201C" className="bg-white/80">
+                  <text y="-17" textAnchor="middle" fontSize="9" fontWeight="600" fill="#23201C">
                     {hs.name.split(' ')[0]}
                   </text>
                 </g>
@@ -412,7 +485,11 @@ export default function MapViewer({
 
         <div className="pointer-events-auto bg-forest-900 text-white/95 text-[11px] font-medium px-3 py-1.5 rounded-xl shadow-subtle border border-forest-700 flex items-center gap-1.5">
           <Sun className="w-3.5 h-3.5 text-amber-400" />
-          <span>Simulated Solar Angle: 74° Midday</span>
+          <span>
+            {solarElevation > 0
+              ? `Live Solar Elevation: ${solarElevation}°`
+              : 'After Sunset (Low Direct UV)'}
+          </span>
         </div>
       </div>
     </div>

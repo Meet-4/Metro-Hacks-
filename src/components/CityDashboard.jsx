@@ -17,32 +17,36 @@ import {
 } from 'lucide-react';
 import MapViewer from './MapViewer';
 import { INITIAL_HOTSPOTS, AHMEDABAD_METRO_STATIONS } from '../data/ahmedabadData';
-import { 
-  calculateHotspotPriority, 
-  calculateProjectedScenario 
-} from '../utils/heatCalculations';
+import { calculateProjectedScenario } from '../utils/heatCalculations';
+import {
+  getComputedHotspots,
+  getDefaultInterventionKey,
+  getInterventionDefaultBoost
+} from '../utils/scenarios';
 
-const STORAGE_KEY = 'shaderoute_investment_scenarios_v1';
-
-export default function CityDashboard() {
-  // Scenarios state loaded from LocalStorage or initialized empty
-  const [savedScenarios, setSavedScenarios] = useState(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      return stored ? JSON.parse(stored) : {};
-    } catch (e) {
-      console.warn('Failed to parse localStorage scenarios', e);
-      return {};
-    }
-  });
+export default function CityDashboard({
+  computedHotspots: propHotspots,
+  savedScenarios = {},
+  onSaveScenario,
+  onRemoveScenario,
+  onResetAllScenarios
+}) {
+  const computedHotspots = useMemo(
+    () => propHotspots || getComputedHotspots(savedScenarios),
+    [propHotspots, savedScenarios]
+  );
 
   // Hotspot selection for simulator
-  const [selectedHotspotId, setSelectedHotspotId] = useState(INITIAL_HOTSPOTS[0].id);
+  const initialHotspot = INITIAL_HOTSPOTS[0];
+  const initialIntervention = getDefaultInterventionKey(initialHotspot);
+  const [selectedHotspotId, setSelectedHotspotId] = useState(initialHotspot.id);
 
-  // Simulator controls
-  const [proposedIntervention, setProposedIntervention] = useState('both'); // 'trees' | 'shelter' | 'both'
-  const [customBudget, setCustomBudget] = useState(450000); // INR
-  const [customShadeBoost, setCustomShadeBoost] = useState(45); // +% shade improvement
+  // Simulator controls initialized from first hotspot's defaults
+  const [proposedIntervention, setProposedIntervention] = useState(initialIntervention);
+  const [customBudget, setCustomBudget] = useState(initialHotspot.defaultBudgetEstimate || 450000);
+  const [customShadeBoost, setCustomShadeBoost] = useState(
+    getInterventionDefaultBoost(initialIntervention)
+  );
 
   // Filters state
   const [filterStation, setFilterStation] = useState('ALL');
@@ -52,61 +56,30 @@ export default function CityDashboard() {
   const [sortField, setSortField] = useState('priorityScore');
   const [sortAsc, setSortAsc] = useState(false);
 
-  // Sync scenarios to LocalStorage whenever modified
-  const saveScenarioToStorage = (hotspotId, scenarioData) => {
-    const updated = {
-      ...savedScenarios,
-      [hotspotId]: scenarioData
-    };
-    setSavedScenarios(updated);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    } catch (e) {
-      console.error('Failed to save to localStorage', e);
+  const handleSelectHotspot = (hotspotId) => {
+    setSelectedHotspotId(hotspotId);
+    const existing = savedScenarios[hotspotId];
+    if (existing) {
+      setProposedIntervention(existing.proposedIntervention);
+      setCustomBudget(existing.budgetAmount);
+      setCustomShadeBoost(existing.shadeBoost);
+      return;
+    }
+    const raw = INITIAL_HOTSPOTS.find(h => h.id === hotspotId);
+    if (raw) {
+      const defIntervention = getDefaultInterventionKey(raw);
+      setProposedIntervention(defIntervention);
+      setCustomBudget(raw.defaultBudgetEstimate || 450000);
+      setCustomShadeBoost(getInterventionDefaultBoost(defIntervention));
     }
   };
-
-  const resetAllScenarios = () => {
-    setSavedScenarios({});
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-    } catch {}
-  };
-
-  const removeSingleScenario = (hotspotId) => {
-    const updated = { ...savedScenarios };
-    delete updated[hotspotId];
-    setSavedScenarios(updated);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    } catch {}
-  };
-
-  // Compile full hotspot list with any saved scenario projections incorporated
-  const computedHotspots = useMemo(() => {
-    return INITIAL_HOTSPOTS.map(hs => {
-      const scenario = savedScenarios[hs.id];
-      if (scenario) {
-        // Incorporate projected metrics
-        return {
-          ...hs,
-          shadePercentage: scenario.projectedShadePercentage,
-          isProjected: true,
-          scenarioDetails: scenario,
-          ...calculateHotspotPriority({
-            ...hs,
-            shadePercentage: scenario.projectedShadePercentage
-          })
-        };
-      }
-      return calculateHotspotPriority(hs);
-    });
-  }, [savedScenarios]);
 
   // Active Hotspot selected for Simulator
   const activeHotspot = useMemo(() => {
     return computedHotspots.find(h => h.id === selectedHotspotId) || computedHotspots[0];
   }, [computedHotspots, selectedHotspotId]);
+
+  const supportedInterventions = activeHotspot?.interventionsSupported || ['trees', 'shelter', 'both'];
 
   // Real-time live projection preview for active simulator slider inputs
   const liveProjection = useMemo(() => {
@@ -122,8 +95,8 @@ export default function CityDashboard() {
 
   // Handlers for simulator actions
   const handleApplyScenario = () => {
-    if (!activeHotspot || !liveProjection) return;
-    saveScenarioToStorage(activeHotspot.id, {
+    if (!activeHotspot || !liveProjection || !onSaveScenario) return;
+    onSaveScenario(activeHotspot.id, {
       proposedIntervention,
       budgetAmount: customBudget,
       shadeBoost: customShadeBoost,
@@ -212,7 +185,7 @@ export default function CityDashboard() {
             <Sparkles className="w-4 h-4 text-forest-700" />
             <span>{kpis.scenariosAppliedCount} Active Simulator Scenarios</span>
             <button
-              onClick={resetAllScenarios}
+              onClick={onResetAllScenarios}
               className="ml-2 text-charcoal-500 hover:text-red-700 underline text-[11px]"
             >
               Reset Baseline
@@ -310,7 +283,7 @@ export default function CityDashboard() {
               stations={AHMEDABAD_METRO_STATIONS}
               hotspots={computedHotspots}
               selectedHotspotId={selectedHotspotId}
-              onSelectHotspot={(id) => setSelectedHotspotId(id)}
+              onSelectHotspot={handleSelectHotspot}
               viewMode="dashboard"
             />
           </div>
@@ -345,7 +318,7 @@ export default function CityDashboard() {
               </label>
               <select
                 value={selectedHotspotId}
-                onChange={(e) => setSelectedHotspotId(e.target.value)}
+                onChange={(e) => handleSelectHotspot(e.target.value)}
                 className="w-full bg-warm-50 border border-warm-300 text-charcoal-900 text-xs font-medium rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-forest-600 transition"
               >
                 {INITIAL_HOTSPOTS.map(hs => (
@@ -382,15 +355,23 @@ export default function CityDashboard() {
               <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
+                  disabled={!supportedInterventions.includes('trees')}
                   onClick={() => {
                     setProposedIntervention('trees');
                     setCustomShadeBoost(35);
                   }}
                   className={`p-2 rounded-xl border text-center transition flex flex-col items-center gap-1 ${
-                    proposedIntervention === 'trees'
+                    !supportedInterventions.includes('trees')
+                      ? 'bg-warm-100 border-warm-200 text-charcoal-400 opacity-50 cursor-not-allowed'
+                      : proposedIntervention === 'trees'
                       ? 'bg-forest-50 border-forest-600 text-forest-900 font-bold'
                       : 'bg-warm-50 border-warm-200 text-charcoal-700 hover:bg-white'
                   }`}
+                  title={
+                    supportedInterventions.includes('trees')
+                      ? 'Native Neem/Peepal tree canopy'
+                      : 'Street geometry too narrow for roadside tree pits'
+                  }
                 >
                   <Trees className="w-4 h-4 text-forest-700" />
                   <span className="text-[11px]">Tree Canopy</span>
@@ -398,12 +379,15 @@ export default function CityDashboard() {
 
                 <button
                   type="button"
+                  disabled={!supportedInterventions.includes('shelter')}
                   onClick={() => {
                     setProposedIntervention('shelter');
                     setCustomShadeBoost(45);
                   }}
                   className={`p-2 rounded-xl border text-center transition flex flex-col items-center gap-1 ${
-                    proposedIntervention === 'shelter'
+                    !supportedInterventions.includes('shelter')
+                      ? 'bg-warm-100 border-warm-200 text-charcoal-400 opacity-50 cursor-not-allowed'
+                      : proposedIntervention === 'shelter'
                       ? 'bg-forest-50 border-forest-600 text-forest-900 font-bold'
                       : 'bg-warm-50 border-warm-200 text-charcoal-700 hover:bg-white'
                   }`}
@@ -414,12 +398,15 @@ export default function CityDashboard() {
 
                 <button
                   type="button"
+                  disabled={!supportedInterventions.includes('both')}
                   onClick={() => {
                     setProposedIntervention('both');
                     setCustomShadeBoost(60);
                   }}
                   className={`p-2 rounded-xl border text-center transition flex flex-col items-center gap-1 ${
-                    proposedIntervention === 'both'
+                    !supportedInterventions.includes('both')
+                      ? 'bg-warm-100 border-warm-200 text-charcoal-400 opacity-50 cursor-not-allowed'
+                      : proposedIntervention === 'both'
                       ? 'bg-forest-50 border-forest-600 text-forest-900 font-bold'
                       : 'bg-warm-50 border-warm-200 text-charcoal-700 hover:bg-white'
                   }`}
@@ -428,6 +415,11 @@ export default function CityDashboard() {
                   <span className="text-[11px]">Both (Hybrid)</span>
                 </button>
               </div>
+              {!supportedInterventions.includes('trees') && (
+                <p className="text-[10px] text-amber-700 mt-1">
+                  Tree pits unavailable on narrow heritage carriageway; canopy/hybrid recommended.
+                </p>
+              )}
             </div>
 
             {/* Slider 1: Estimated Shade Improvement (%) */}
@@ -532,9 +524,9 @@ export default function CityDashboard() {
               <span>Persist Scenario to Table</span>
             </button>
 
-            {savedScenarios[activeHotspot.id] && (
+            {savedScenarios[activeHotspot.id] && onRemoveScenario && (
               <button
-                onClick={() => removeSingleScenario(activeHotspot.id)}
+                onClick={() => onRemoveScenario(activeHotspot.id)}
                 className="bg-warm-100 hover:bg-red-50 text-charcoal-700 hover:text-red-700 font-semibold text-xs py-2.5 px-3 rounded-xl border border-warm-300 transition"
                 title="Revert this hotspot to baseline measured data"
               >
@@ -711,7 +703,7 @@ export default function CityDashboard() {
                   return (
                     <tr
                       key={hs.id}
-                      onClick={() => setSelectedHotspotId(hs.id)}
+                      onClick={() => handleSelectHotspot(hs.id)}
                       className={`hover:bg-warm-50 cursor-pointer transition ${
                         isSelected ? 'bg-forest-50/50' : ''
                       }`}

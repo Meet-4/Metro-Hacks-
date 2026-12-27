@@ -58,7 +58,6 @@ export const COMMUTER_ORIGINS = [
   {
     id: 'gujarat-university',
     name: 'Gujarat University Library & Campus',
-    nearStation: 'commerce-six-roads',
     targetStationId: 'commerce-six-roads',
     coordinates: [23.0375, 72.5458],
     description: 'Student & faculty pedestrian hub on University Road.',
@@ -66,7 +65,6 @@ export const COMMUTER_ORIGINS = [
   {
     id: 'income-tax-circle',
     name: 'Income Tax Circle / Ashram Road Offices',
-    nearStation: 'old-high-court',
     targetStationId: 'old-high-court',
     coordinates: [23.0428, 72.5702],
     description: 'High-density corporate & government office cluster north of the station.',
@@ -74,7 +72,6 @@ export const COMMUTER_ORIGINS = [
   {
     id: 'relief-road-bazaar',
     name: 'Relief Road Wholesale Market',
-    nearStation: 'kalupur',
     targetStationId: 'kalupur',
     coordinates: [23.0285, 72.5912],
     description: 'Historic commercial street with intense pedestrian and hand-cart traffic.',
@@ -82,7 +79,6 @@ export const COMMUTER_ORIGINS = [
   {
     id: 'sg-highway-hub',
     name: 'SG Highway Titanium City Center',
-    nearStation: 'thaltej',
     targetStationId: 'thaltej',
     coordinates: [23.0460, 72.5140],
     description: 'Tech parks & retail pedestrian origin southwest of Thaltej station.',
@@ -90,7 +86,6 @@ export const COMMUTER_ORIGINS = [
   {
     id: 'vastral-residential',
     name: 'Vastral Ring Road Housing Clusters',
-    nearStation: 'vastral-gam',
     targetStationId: 'vastral-gam',
     coordinates: [23.0095, 72.6510],
     description: 'Dense middle-income residential quarter accessing eastern metro terminus.',

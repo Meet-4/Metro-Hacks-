@@ -1,13 +1,73 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Sidebar from './components/Sidebar';
 import CommuterPlanner from './components/CommuterPlanner';
 import CityDashboard from './components/CityDashboard';
 import ProjectInsights from './components/ProjectInsights';
 import { Sparkles } from 'lucide-react';
+import { AHMEDABAD_HEAT_ADVISORY } from './data/ahmedabadData';
+import {
+  loadSavedScenarios,
+  persistSavedScenarios,
+  getComputedHotspots
+} from './utils/scenarios';
+import { fetchAhmedabadLiveClimate } from './utils/liveClimate';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('commuter'); // 'commuter' | 'dashboard' | 'insights'
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Shared persisted simulator scenarios across Dashboard & Insights
+  const [savedScenarios, setSavedScenarios] = useState(() => loadSavedScenarios());
+
+  // Live climate state with automatic fallback to AHMEDABAD_HEAT_ADVISORY
+  const [climateData, setClimateData] = useState(() => ({
+    ...AHMEDABAD_HEAT_ADVISORY,
+    isLive: false
+  }));
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 4500);
+
+    fetchAhmedabadLiveClimate(controller.signal)
+      .then(live => {
+        clearTimeout(timeoutId);
+        setClimateData(live);
+      })
+      .catch(() => {
+        clearTimeout(timeoutId);
+      });
+
+    return () => {
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, []);
+
+  const computedHotspots = useMemo(
+    () => getComputedHotspots(savedScenarios),
+    [savedScenarios]
+  );
+
+  const handleSaveScenario = (hotspotId, scenarioData) => {
+    const updated = { ...savedScenarios, [hotspotId]: scenarioData };
+    setSavedScenarios(updated);
+    persistSavedScenarios(updated);
+  };
+
+  const handleRemoveScenario = (hotspotId) => {
+    const updated = { ...savedScenarios };
+    delete updated[hotspotId];
+    setSavedScenarios(updated);
+    persistSavedScenarios(updated);
+  };
+
+  const handleResetAllScenarios = () => {
+    setSavedScenarios({});
+    persistSavedScenarios({});
+  };
+
+  const scenariosAppliedCount = Object.keys(savedScenarios).length;
 
   return (
     <div className="min-h-screen bg-warm-50 text-charcoal-900 flex flex-col lg:flex-row antialiased">
@@ -18,6 +78,7 @@ export default function App() {
         setActiveTab={setActiveTab}
         mobileMenuOpen={mobileMenuOpen}
         setMobileMenuOpen={setMobileMenuOpen}
+        climateData={climateData}
       />
 
       {/* Main Content Area */}
@@ -47,9 +108,22 @@ export default function App() {
 
         {/* Dynamic Section Container */}
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          {activeTab === 'commuter' && <CommuterPlanner />}
-          {activeTab === 'dashboard' && <CityDashboard />}
-          {activeTab === 'insights' && <ProjectInsights />}
+          {activeTab === 'commuter' && <CommuterPlanner climateData={climateData} />}
+          {activeTab === 'dashboard' && (
+            <CityDashboard
+              computedHotspots={computedHotspots}
+              savedScenarios={savedScenarios}
+              onSaveScenario={handleSaveScenario}
+              onRemoveScenario={handleRemoveScenario}
+              onResetAllScenarios={handleResetAllScenarios}
+            />
+          )}
+          {activeTab === 'insights' && (
+            <ProjectInsights
+              computedHotspots={computedHotspots}
+              scenariosAppliedCount={scenariosAppliedCount}
+            />
+          )}
         </div>
 
         {/* Global Footer */}
@@ -59,11 +133,11 @@ export default function App() {
             <span>— Beat the Heat | Ahmedabad Metro Last-Mile Walking Planner</span>
           </div>
           <div className="flex items-center gap-3 text-[11px] text-charcoal-400">
-            <span>Illustrative Sample Data</span>
+            <span>{climateData.isLive ? 'Live Open-Meteo Weather' : 'Illustrative Climate Fallback'}</span>
             <span>•</span>
-            <span>Zero External Backend Dependency</span>
+            <span>Offline-Capable Scoring</span>
             <span>•</span>
-            <span>Local Multi-Criteria Scoring</span>
+            <span>Local Scenario Persistence</span>
           </div>
         </footer>
 

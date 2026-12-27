@@ -10,11 +10,14 @@ import {
   X
 } from 'lucide-react';
 
+import { AHMEDABAD_HEAT_ADVISORY } from '../data/ahmedabadData';
+
 export default function Sidebar({
   activeTab,
   setActiveTab,
   mobileMenuOpen,
-  setMobileMenuOpen
+  setMobileMenuOpen,
+  climateData = AHMEDABAD_HEAT_ADVISORY
 }) {
   const navItems = [
     {
@@ -181,24 +184,33 @@ export default function Sidebar({
                 <Sun className="w-3.5 h-3.5 text-amber-600" />
                 Ahmedabad Climate
               </span>
-              <span className="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-200">
-                Heatwave Sim
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                climateData.isLive
+                  ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                  : 'bg-amber-100 text-amber-800 border-amber-200'
+              }`}>
+                {climateData.isLive ? 'Live Weather' : 'Heatwave Sim'}
               </span>
             </div>
 
             <div className="flex items-baseline justify-between pt-1">
               <div>
-                <span className="text-2xl font-black text-charcoal-900">43.8°C</span>
+                <span className="text-2xl font-black text-charcoal-900">{climateData.ambientTempC}°C</span>
                 <span className="text-[11px] text-charcoal-500 ml-1">Ambient</span>
               </div>
               <div className="text-right">
-                <span className="text-sm font-bold text-red-600">48.2°C</span>
+                <span className="text-sm font-bold text-red-600">{climateData.heatIndexC}°C</span>
                 <span className="text-[10px] text-charcoal-500 block">Heat Index</span>
               </div>
             </div>
 
-            <div className="text-[10px] text-charcoal-600 pt-1 border-t border-warm-300/60 leading-tight">
-              Surface asphalt peaks at <strong>57.5°C</strong>. Walking along tree-shaded routes reduces skin thermal burden by ~38%.
+            <div className="flex items-center justify-between text-[10px] text-charcoal-600 pt-1 border-t border-warm-300/60">
+              <span>UV Index: <strong>{climateData.uvIndex}</strong></span>
+              <span className="font-semibold text-amber-800">{climateData.uvLevel}</span>
+            </div>
+
+            <div className="text-[10px] text-charcoal-600 leading-tight">
+              Est. asphalt peaks at <strong>{climateData.surfaceAsphaltTempC}°C</strong>. Tree-shaded routes cut thermal burden by ~38%.
             </div>
           </div>
 

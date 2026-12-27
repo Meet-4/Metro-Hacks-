@@ -12,7 +12,8 @@ import {
   Sparkles, 
   Layers,
   ThermometerSnowflake,
-  HeartHandshake
+  HeartHandshake,
+  LocateFixed
 } from 'lucide-react';
 import MapViewer from './MapViewer';
 import { 
@@ -22,12 +23,17 @@ import {
   AHMEDABAD_HEAT_ADVISORY 
 } from '../data/ahmedabadData';
 import { calculateRouteScore } from '../utils/heatCalculations';
+import { findNearestOrigin } from '../utils/liveClimate';
 
-export default function CommuterPlanner() {
-  // Current selected origin and destination
+export default function CommuterPlanner({ climateData = AHMEDABAD_HEAT_ADVISORY }) {
+  // Current selected origin and destination (synced initially to first origin's target station)
   const [selectedOriginId, setSelectedOriginId] = useState(COMMUTER_ORIGINS[0].id);
-  const [selectedStationId, setSelectedStationId] = useState('old-high-court');
+  const [selectedStationId, setSelectedStationId] = useState(
+    COMMUTER_ORIGINS[0].targetStationId || AHMEDABAD_METRO_STATIONS[0].id
+  );
   const [selectedPreference, setSelectedPreference] = useState('shaded'); // 'shaded' | 'fastest'
+  const [userLocation, setUserLocation] = useState(null);
+  const [gpsStatus, setGpsStatus] = useState('');
 
   // Selected Origin & Destination objects
   const selectedOrigin = useMemo(() => {
@@ -39,16 +45,47 @@ export default function CommuterPlanner() {
   }, [selectedStationId]);
 
   // Find sample route pair matching current selection, or fallback to closest matching route pair
-  const currentRouteBundle = useMemo(() => {
+  const { currentRouteBundle, isExactRouteMatch } = useMemo(() => {
     const match = SAMPLE_ROUTES.find(
       r => r.originId === selectedOriginId && r.destinationStationId === selectedStationId
     );
-    if (match) return match;
+    if (match) {
+      return { currentRouteBundle: match, isExactRouteMatch: true };
+    }
 
     // Fallback: match by destination station or return the first route bundle
-    const fallbackMatch = SAMPLE_ROUTES.find(r => r.destinationStationId === selectedStationId) || SAMPLE_ROUTES[0];
-    return fallbackMatch;
+    const fallbackMatch =
+      SAMPLE_ROUTES.find(r => r.destinationStationId === selectedStationId) || SAMPLE_ROUTES[0];
+    return { currentRouteBundle: fallbackMatch, isExactRouteMatch: false };
   }, [selectedOriginId, selectedStationId]);
+
+  const handleLocateMe = () => {
+    if (!navigator.geolocation) {
+      setGpsStatus('Geolocation is not supported by this browser.');
+      return;
+    }
+    setGpsStatus('Locating...');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const coords = [pos.coords.latitude, pos.coords.longitude];
+        setUserLocation(coords);
+        const nearest = findNearestOrigin(coords[0], coords[1], COMMUTER_ORIGINS);
+        if (nearest) {
+          setSelectedOriginId(nearest.id);
+          if (nearest.targetStationId) {
+            setSelectedStationId(nearest.targetStationId);
+          }
+          setGpsStatus(`Matched nearest hub: ${nearest.name}`);
+        } else {
+          setGpsStatus('GPS location active.');
+        }
+      },
+      () => {
+        setGpsStatus('Location access denied or unavailable.');
+      },
+      { enableHighAccuracy: true, timeout: 6000 }
+    );
+  };
 
   // Dynamic calculations for both routes using the scoring engine
   const fastestMetrics = useMemo(() => {
@@ -96,7 +133,7 @@ export default function CommuterPlanner() {
             </span>
             <span className="bg-amber-100 text-amber-800 text-xs font-semibold px-2 py-0.5 rounded-full border border-amber-200 flex items-center gap-1">
               <Sun className="w-3 h-3 text-amber-600" />
-              Ahmedabad Heat Index: {AHMEDABAD_HEAT_ADVISORY.heatIndexC}°C
+              Ahmedabad Heat Index: {climateData.heatIndexC}°C • UV {climateData.uvIndex}
             </span>
           </div>
           <h2 className="text-2xl font-extrabold text-charcoal-900 tracking-tight">
@@ -142,10 +179,26 @@ export default function CommuterPlanner() {
           
           {/* Trip Selection Card */}
           <div className="bg-white rounded-2xl p-5 border border-warm-300 shadow-card space-y-4">
-            <h3 className="text-sm font-bold text-charcoal-800 uppercase tracking-wider flex items-center gap-2">
-              <Navigation className="w-4 h-4 text-forest-700" />
-              Configure Pedestrian Trip
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-charcoal-800 uppercase tracking-wider flex items-center gap-2">
+                <Navigation className="w-4 h-4 text-forest-700" />
+                Configure Pedestrian Trip
+              </h3>
+              <button
+                type="button"
+                onClick={handleLocateMe}
+                className="text-[11px] font-semibold text-forest-800 bg-forest-50 hover:bg-forest-100 border border-forest-200 px-2.5 py-1 rounded-lg flex items-center gap-1 transition"
+                title="Find nearest Ahmedabad hub using browser GPS"
+              >
+                <LocateFixed className="w-3.5 h-3.5" />
+                <span>Use My GPS</span>
+              </button>
+            </div>
+            {gpsStatus && (
+              <p className="text-[11px] text-forest-800 bg-forest-50/70 px-2.5 py-1 rounded-lg border border-forest-200">
+                {gpsStatus}
+              </p>
+            )}
 
             {/* Origin Dropdown */}
             <div>
@@ -196,11 +249,16 @@ export default function CommuterPlanner() {
               </p>
             </div>
 
-            <div className="pt-2 border-t border-warm-200">
+            <div className="pt-2 border-t border-warm-200 space-y-1">
               <div className="flex items-center justify-between text-xs text-charcoal-600">
                 <span className="font-semibold text-forest-800">Route Bundle:</span>
                 <span className="font-medium text-charcoal-900">{currentRouteBundle.title}</span>
               </div>
+              {!isExactRouteMatch && (
+                <p className="text-[11px] text-amber-800 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
+                  Showing pre-mapped sample corridor for {selectedStation.name} (live arbitrary-point routing requires an OSM routing backend).
+                </p>
+              )}
             </div>
           </div>
 
@@ -419,7 +477,7 @@ export default function CommuterPlanner() {
               stations={AHMEDABAD_METRO_STATIONS}
               activeRoute={activeRoute}
               origin={selectedOrigin}
-              destination={selectedStation}
+              userLocation={userLocation}
               viewMode="commuter"
             />
           </div>
@@ -442,7 +500,7 @@ export default function CommuterPlanner() {
               </div>
               <div className="bg-red-50 text-red-700 text-xs font-bold px-3 py-1 rounded-full border border-red-200 flex items-center gap-1.5">
                 <ShieldAlert className="w-3.5 h-3.5" />
-                <span>Peak Hazard: 12:00 PM – 4:30 PM</span>
+                <span>{climateData.advisoryAlert}</span>
               </div>
             </div>
 

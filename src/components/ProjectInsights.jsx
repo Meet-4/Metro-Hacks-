@@ -9,15 +9,17 @@ import {
   TrendingUp, 
   Info
 } from 'lucide-react';
-import { INITIAL_HOTSPOTS } from '../data/ahmedabadData';
-import { calculateHotspotPriority } from '../utils/heatCalculations';
+import { getComputedHotspots } from '../utils/scenarios';
 
-export default function ProjectInsights() {
-  // Rank all hotspots according to the official formula
+export default function ProjectInsights({
+  computedHotspots,
+  scenariosAppliedCount = 0
+}) {
+  // Rank all hotspots (reflecting any simulated scenarios persisted from CityDashboard)
   const rankedHotspots = useMemo(() => {
-    return INITIAL_HOTSPOTS.map(h => calculateHotspotPriority(h))
-      .sort((a, b) => b.priorityScore - a.priorityScore);
-  }, []);
+    const source = computedHotspots || getComputedHotspots();
+    return [...source].sort((a, b) => b.priorityScore - a.priorityScore);
+  }, [computedHotspots]);
 
   // Top #1 Highest-Priority Hotspot
   const topHotspot = rankedHotspots[0];
@@ -83,7 +85,9 @@ export default function ProjectInsights() {
               Module C • Executive Policy Insights
             </span>
             <span className="bg-amber-100 text-amber-800 text-xs font-semibold px-2 py-0.5 rounded-full border border-amber-200">
-              Metro Hacks PS-11 Prototype
+              {scenariosAppliedCount > 0
+                ? `${scenariosAppliedCount} Simulated Scenario${scenariosAppliedCount > 1 ? 's' : ''} Active`
+                : 'Baseline Ahmedabad Audit'}
             </span>
           </div>
           <h2 className="text-2xl font-extrabold text-charcoal-900 tracking-tight">

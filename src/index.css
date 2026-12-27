@@ -37,36 +37,6 @@
   border-radius: 0.75rem;
 }
 
-.custom-metro-pin {
-  background: #14432F;
-  border: 2px solid #FFFFFF;
-  border-radius: 50%;
-  box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-weight: 700;
-  font-size: 11px;
-}
-
-.custom-hotspot-pin {
-  border: 2px solid #FFFFFF;
-  border-radius: 50%;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.35);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  animation: pulse-pin 2.5s infinite;
-}
-
-@keyframes pulse-pin {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.08); }
-  100% { transform: scale(1); }
-}
-
 /* Print-friendly styles for City Planner summary */
 @media print {
   aside, nav, .no-print {
@@ -77,11 +47,5 @@
     color: black !important;
     padding: 0 !important;
     margin: 0 !important;
-  }
-  .print-only {
-    display: block !important;
-  }
-  .print-break-inside-avoid {
-    break-inside: avoid;
   }
 }
